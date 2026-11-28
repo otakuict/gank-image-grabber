@@ -4,11 +4,11 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { imageTypeFromBytes } from "./image-type.js";
+import { fetchImageResponse, isAllowedImageUrl } from "./image-source.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const port = Number.parseInt(globalThis.process?.env?.PORT ?? "3006", 10);
 const allowedHosts = new Set(["ganknow.com", "www.ganknow.com"]);
-const imageHosts = new Set(["googleusercontent.com", "storage.googleapis.com", "media.ganknow.com"]);
 const maxImageBytes = 25 * 1024 * 1024;
 const userAgent =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
@@ -158,17 +158,12 @@ async function handleImage(requestUrl, res) {
     return;
   }
 
-  const hostname = imageUrl.hostname.toLowerCase();
-  if (
-    imageUrl.protocol !== "https:" ||
-    imageUrl.username || imageUrl.password || imageUrl.port ||
-    !([...imageHosts].some((host) => hostname === host || hostname.endsWith(`.${host}`)))
-  ) {
+  if (!isAllowedImageUrl(imageUrl)) {
     sendJson(res, 400, { error: "Unsupported image host." });
     return;
   }
 
-  const response = await fetch(imageUrl, { redirect: "error", signal: AbortSignal.timeout(20000) });
+  const response = await fetchImageResponse(imageUrl);
   if (!response.ok) {
     sendJson(res, 502, { error: `Image request failed (${response.status}).` });
     return;
