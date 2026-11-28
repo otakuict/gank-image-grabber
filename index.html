@@ -183,6 +183,16 @@
         gap: 12px;
       }
 
+      .bulk-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .bulk-box .title-row {
+        flex-wrap: wrap;
+      }
+
       .title-row h2 {
         margin: 0;
         font-size: 1.2rem;
@@ -298,9 +308,13 @@
         <div id="bulk-box" class="bulk-box" hidden>
           <div class="title-row">
             <h2>Original URLs</h2>
-            <button class="ghost" id="copy-all-button" type="button">Copy All</button>
+            <div class="bulk-actions">
+              <button class="ghost" id="download-all-button" type="button">Download All Images (ZIP)</button>
+              <button class="ghost" id="copy-all-button" type="button">Copy All URLs</button>
+            </div>
           </div>
           <textarea id="bulk-output" readonly></textarea>
+          <p class="hint">Extract the ZIP, then select all image files and drop them into Telegram together.</p>
           <p class="hint">
             This page uses a local Node server because browsers cannot reliably fetch
             `ganknow.com` HTML cross-origin.

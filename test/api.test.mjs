@@ -46,6 +46,14 @@ test("GET extraction API is callable from another origin", async (t) => {
   const wrongMethod = await fetch(endpoint, { method: "POST" });
   assert.equal(wrongMethod.status, 405);
   assert.equal(wrongMethod.headers.get("allow"), "GET, OPTIONS");
+
+  const imageEndpoint = `http://127.0.0.1:${port}/api/image`;
+  for (const url of ["http://localhost/private", "https://example.com/photo.jpg", "https://googleusercontent.com.evil.test/photo.jpg"]) {
+    const response = await fetch(`${imageEndpoint}?url=${encodeURIComponent(url)}`);
+    assert.equal(response.status, 400, url);
+  }
+  const imageWrongMethod = await fetch(imageEndpoint, { method: "POST" });
+  assert.equal(imageWrongMethod.status, 405);
 });
 
 async function getFreePort() {

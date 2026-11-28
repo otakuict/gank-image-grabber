@@ -3,10 +3,13 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { imageTypeFromBytes } from "./image-type.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const port = Number.parseInt(globalThis.process?.env?.PORT ?? "3006", 10);
 const allowedHosts = new Set(["ganknow.com", "www.ganknow.com"]);
+const imageHosts = new Set(["googleusercontent.com", "storage.googleapis.com", "media.ganknow.com"]);
+const maxImageBytes = 25 * 1024 * 1024;
 const userAgent =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
   "(KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36";
@@ -47,6 +50,16 @@ createServer(async (req, res) => {
       }
 
       await handleExtract(requestUrl, res);
+      return;
+    }
+
+    if (requestUrl.pathname === "/api/image") {
+      if (req.method !== "GET") {
+        res.setHeader("Allow", "GET");
+        sendJson(res, 405, { error: "Method not allowed. Use GET." });
+        return;
+      }
+      await handleImage(requestUrl, res);
       return;
     }
 
@@ -133,6 +146,50 @@ async function handleStatic(pathname, res) {
 
   const file = await readFile(filePath);
   res.writeHead(200, { "Content-Type": mimeType });
+  res.end(file);
+}
+
+async function handleImage(requestUrl, res) {
+  let imageUrl;
+  try {
+    imageUrl = new URL(requestUrl.searchParams.get("url") ?? "");
+  } catch {
+    sendJson(res, 400, { error: "Invalid image URL." });
+    return;
+  }
+
+  const hostname = imageUrl.hostname.toLowerCase();
+  if (
+    imageUrl.protocol !== "https:" ||
+    imageUrl.username || imageUrl.password || imageUrl.port ||
+    !([...imageHosts].some((host) => hostname === host || hostname.endsWith(`.${host}`)))
+  ) {
+    sendJson(res, 400, { error: "Unsupported image host." });
+    return;
+  }
+
+  const response = await fetch(imageUrl, { redirect: "error", signal: AbortSignal.timeout(20000) });
+  if (!response.ok) {
+    sendJson(res, 502, { error: `Image request failed (${response.status}).` });
+    return;
+  }
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of response.body) {
+    size += chunk.length;
+    if (size > maxImageBytes) {
+      sendJson(res, 413, { error: "Image is too large." });
+      return;
+    }
+    chunks.push(chunk);
+  }
+  const file = Buffer.concat(chunks);
+  const contentType = imageTypeFromBytes(file);
+  if (!contentType) {
+    sendJson(res, 502, { error: "Image source did not return a supported image." });
+    return;
+  }
+  res.writeHead(200, { "Content-Type": contentType, "Cache-Control": "private, max-age=300" });
   res.end(file);
 }
 

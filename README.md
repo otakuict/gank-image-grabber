@@ -2,6 +2,12 @@
 
 Extract image URLs from a Gank service or post page. The web interface and JSON API run on the same server.
 
+The web interface can copy an individual image directly to the clipboard, copy URLs,
+download an image with its detected file extension, or download every image in one ZIP.
+Gank media URLs can end in `.user-content`; use Download Image or Download All to save
+the actual image as `.jpg`, `.png`, `.webp`, `.gif`, or `.avif`. To send separate photos in Telegram, extract
+the ZIP and select all images for one upload.
+
 ## Run
 
 Requires Node.js 18 or newer.
