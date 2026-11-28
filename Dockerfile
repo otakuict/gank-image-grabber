@@ -1,13 +1,13 @@
 FROM node:24.22.1-alpine AS test
 WORKDIR /app
-COPY package*.json server.js app.js index.html ./
+COPY package*.json server.js app.js index.html image-type.js ./
 COPY test ./test
 RUN npm test
 
 FROM node:24.22.1-alpine
 ENV NODE_ENV=production PORT=3006
 WORKDIR /app
-COPY --from=test --chown=node:node /app/package.json /app/server.js /app/app.js /app/index.html ./
+COPY --from=test --chown=node:node /app/package.json /app/server.js /app/app.js /app/index.html /app/image-type.js ./
 USER node
 EXPOSE 3006
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
