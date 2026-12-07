@@ -98,9 +98,18 @@ async function handleExtract(requestUrl, res) {
     return;
   }
 
-  const html = await fetchPage(targetUrl);
-  const nuxtData = extractNuxtPayload(html);
-  let payload = extractPagePayload(nuxtData, targetUrl, resourceType);
+  // Post pages can ship only a partial Nuxt payload. Read the same post detail
+  // response used by the page, which contains the ordered postMedia entries.
+  const post = resourceType === "post"
+    ? await fetchPostById(getResourceSlug(targetUrl))
+    : null;
+  let payload = post ? buildPostPayload(post, targetUrl) : null;
+
+  if (!payload?.images.length) {
+    const html = await fetchPage(targetUrl);
+    const nuxtData = extractNuxtPayload(html);
+    payload = extractPagePayload(nuxtData, targetUrl, resourceType);
+  }
 
   // Some service pages are rendered entirely on the client and ship an empty
   // Nuxt data entry. In that case, use the same public detail endpoint as the
@@ -226,12 +235,36 @@ function extractPagePayload(nuxtData, targetUrl, resourceType) {
     return buildServicePayload(pageData?.service, targetUrl);
   }
 
-  const post = pageData?.post;
+  return buildPostPayload(pageData?.post, targetUrl);
+}
+
+function buildPostPayload(post, targetUrl) {
   return {
     pageType: "post",
     title: typeof post?.title === "string" ? post.title : targetUrl.pathname,
     images: mapImages(post?.postMedia),
   };
+}
+
+async function fetchPostById(id) {
+  if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) {
+    return null;
+  }
+
+  try {
+    const response = await fetch(`https://api.ganknow.com/v1/posts/${id}`, {
+      headers: {
+        accept: "application/json",
+        "user-agent": userAgent,
+      },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) return null;
+    const body = await response.json();
+    return body?.data?.id?.toLowerCase() === id.toLowerCase() ? body.data : null;
+  } catch {
+    return null;
+  }
 }
 
 function buildServicePayload(service, targetUrl) {
